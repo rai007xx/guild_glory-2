@@ -3,7 +3,36 @@
 #  JXE BR RANK GLORY — Master Web System & Core Automation
 #  Brand: JXE | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
 # ==============================================================================
+import sys, types
+from google.protobuf import descriptor as _pb_desc, message as _pb_msg, reflection as _pb_refl, symbol_database as _pb_sym
 
+if "google.protobuf.runtime_version" not in sys.modules:
+    _rv = types.ModuleType("google.protobuf.runtime_version")
+    class _Domain:
+        PUBLIC = 0
+    _rv.Domain = _Domain
+    _rv.ValidateProtobufRuntimeVersion = lambda *args, **kwargs: None
+    sys.modules["google.protobuf.runtime_version"] = _rv
+
+if "google.protobuf.internal.builder" not in sys.modules:
+    _b = types.ModuleType("google.protobuf.internal.builder")
+    _sdb = _pb_sym.Default()
+    def _BuildMessageAndEnumDescriptors(file_des, module_globals):
+        for name, desc in file_des.message_types_by_name.items():
+            module_globals["_" + name.upper()] = desc
+        for name, edesc in file_des.enum_types_by_name.items():
+            module_globals["_" + name.upper()] = edesc
+    def _BuildTopDescriptorsAndMessages(file_des, module_name, module_globals):
+        _sdb.RegisterFileDescriptor(file_des)
+        for name, desc in file_des.message_types_by_name.items():
+            cls = _pb_refl.GeneratedProtocolMessageType(
+                name, (_pb_msg.Message,), {"DESCRIPTOR": desc, "__module__": module_name}
+            )
+            module_globals[name] = cls
+            _sdb.RegisterMessage(cls)
+    _b.BuildMessageAndEnumDescriptors = _BuildMessageAndEnumDescriptors
+    _b.BuildTopDescriptorsAndMessages = _BuildTopDescriptorsAndMessages
+    sys.modules["google.protobuf.internal.builder"] = _b
 import asyncio
 import base64
 import hashlib
