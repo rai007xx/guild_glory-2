@@ -3,33 +3,67 @@
 #  JXE BR RANK GLORY — Master Web System & Core Automation
 #  Brand: JXE | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
 # ==============================================================================
-import sys, types
-from google.protobuf import descriptor as _pb_desc, message as _pb_msg, reflection as _pb_refl, symbol_database as _pb_sym
-
-if "google.protobuf.runtime_version" not in sys.modules:
-    _rv = types.ModuleType("google.protobuf.runtime_version")
-    class _Domain:
-        PUBLIC = 0
-    _rv.Domain = _Domain
-    _rv.ValidateProtobufRuntimeVersion = lambda *args, **kwargs: None
-    sys.modules["google.protobuf.runtime_version"] = _rv
-
 if "google.protobuf.internal.builder" not in sys.modules:
+    from google.protobuf import descriptor_pb2 as _pb_dproto
+    from google.protobuf import descriptor_pool as _pb_dpool
+
+    _orig_add_serialized = _pb_dpool.DescriptorPool.AddSerializedFile
+    def _patched_add_serialized(self, serialized_pb):
+        res = _orig_add_serialized(self, serialized_pb)
+        if res is None:
+            try:
+                fdp = _pb_dproto.FileDescriptorProto()
+                fdp.ParseFromString(serialized_pb)
+                if fdp.name:
+                    return self.FindFileByName(fdp.name)
+            except Exception:
+                pass
+        return res
+    _pb_dpool.DescriptorPool.AddSerializedFile = _patched_add_serialized
+
     _b = types.ModuleType("google.protobuf.internal.builder")
     _sdb = _pb_sym.Default()
+
+    def _resolve_file_des(file_des, module_name=""):
+        if file_des is not None:
+            return file_des
+        pool = _pb_dpool.Default()
+        if module_name:
+            base_name = module_name[:-4] if module_name.endswith("_pb2") else module_name
+            for cand in (f"{base_name}.proto", base_name):
+                try:
+                    return pool.FindFileByName(cand)
+                except Exception:
+                    pass
+        return None
+
     def _BuildMessageAndEnumDescriptors(file_des, module_globals):
-        for name, desc in file_des.message_types_by_name.items():
+        fd = _resolve_file_des(file_des, module_globals.get("__name__", ""))
+        if fd is None:
+            return
+        for name, desc in fd.message_types_by_name.items():
             module_globals["_" + name.upper()] = desc
-        for name, edesc in file_des.enum_types_by_name.items():
+        for name, edesc in fd.enum_types_by_name.items():
             module_globals["_" + name.upper()] = edesc
+
     def _BuildTopDescriptorsAndMessages(file_des, module_name, module_globals):
-        _sdb.RegisterFileDescriptor(file_des)
-        for name, desc in file_des.message_types_by_name.items():
+        fd = _resolve_file_des(file_des, module_name)
+        if fd is None:
+            return
+        try:
+            _sdb.RegisterFileDescriptor(fd)
+        except Exception:
+            pass
+        for name, desc in fd.message_types_by_name.items():
             cls = _pb_refl.GeneratedProtocolMessageType(
                 name, (_pb_msg.Message,), {"DESCRIPTOR": desc, "__module__": module_name}
             )
             module_globals[name] = cls
-            _sdb.RegisterMessage(cls)
+            try:
+                _sdb.RegisterMessage(cls)
+            except Exception:
+                pass
+
     _b.BuildMessageAndEnumDescriptors = _BuildMessageAndEnumDescriptors
     _b.BuildTopDescriptorsAndMessages = _BuildTopDescriptorsAndMessages
     sys.modules["google.protobuf.internal.builder"] = _b
