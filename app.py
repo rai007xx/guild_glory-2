@@ -47,14 +47,40 @@ if "google.protobuf.internal.builder" not in sys.modules:
                     pass
         return None
 
+    def _collect_msg_and_enum_descriptors(msg_desc, prefix, out):
+        key = f"{prefix}_{msg_desc.name}".upper()
+        out[key] = msg_desc
+        for nested_msg in getattr(msg_desc, "nested_types", []):
+            _collect_msg_and_enum_descriptors(nested_msg, key, out)
+        for nested_enum in getattr(msg_desc, "enum_types", []):
+            out[f"{key}_{nested_enum.name}".upper()] = nested_enum
+
+    def _register_message_tree(msg_desc, module_name, module_globals):
+        cls = _pb_refl.GeneratedProtocolMessageType(
+            msg_desc.name,
+            (_pb_msg.Message,),
+            {"DESCRIPTOR": msg_desc, "__module__": module_name},
+        )
+        try:
+            _sdb.RegisterMessage(cls)
+        except Exception:
+            pass
+        for nested_msg in getattr(msg_desc, "nested_types", []):
+            nested_cls = _register_message_tree(nested_msg, module_name, module_globals)
+            setattr(cls, nested_msg.name, nested_cls)
+        return cls
+
     def _BuildMessageAndEnumDescriptors(file_des, module_globals):
         fd = _resolve_file_des(file_des, module_globals.get("__name__", ""))
         if fd is None:
             return
-        for name, desc in fd.message_types_by_name.items():
-            module_globals["_" + name.upper()] = desc
+        collected = {}
+        for _, desc in fd.message_types_by_name.items():
+            _collect_msg_and_enum_descriptors(desc, "", collected)
         for name, edesc in fd.enum_types_by_name.items():
-            module_globals["_" + name.upper()] = edesc
+            collected[f"_{name}".upper()] = edesc
+        for k, v in collected.items():
+            module_globals[k] = v
 
     def _BuildTopDescriptorsAndMessages(file_des, module_name, module_globals):
         fd = _resolve_file_des(file_des, module_name)
@@ -65,14 +91,7 @@ if "google.protobuf.internal.builder" not in sys.modules:
         except Exception:
             pass
         for name, desc in fd.message_types_by_name.items():
-            cls = _pb_refl.GeneratedProtocolMessageType(
-                name, (_pb_msg.Message,), {"DESCRIPTOR": desc, "__module__": module_name}
-            )
-            module_globals[name] = cls
-            try:
-                _sdb.RegisterMessage(cls)
-            except Exception:
-                pass
+            module_globals[name] = _register_message_tree(desc, module_name, module_globals)
 
     _b.BuildMessageAndEnumDescriptors = _BuildMessageAndEnumDescriptors
     _b.BuildTopDescriptorsAndMessages = _BuildTopDescriptorsAndMessages
