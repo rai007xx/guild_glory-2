@@ -3,10 +3,20 @@
 #  JXE BR RANK GLORY — Master Web System & Core Automation
 #  Brand: JXE | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
 # ==============================================================================
-if "google.protobuf.internal.builder" not in sys.modules:
-    from google.protobuf import descriptor_pb2 as _pb_dproto
-    from google.protobuf import descriptor_pool as _pb_dpool
+import sys, types
+from google.protobuf import descriptor as _pb_desc, message as _pb_msg, reflection as _pb_refl, symbol_database as _pb_sym
+from google.protobuf import descriptor_pb2 as _pb_dproto
+from google.protobuf import descriptor_pool as _pb_dpool
 
+if "google.protobuf.runtime_version" not in sys.modules:
+    _rv = types.ModuleType("google.protobuf.runtime_version")
+    class _Domain:
+        PUBLIC = 0
+    _rv.Domain = _Domain
+    _rv.ValidateProtobufRuntimeVersion = lambda *args, **kwargs: None
+    sys.modules["google.protobuf.runtime_version"] = _rv
+
+if "google.protobuf.internal.builder" not in sys.modules:
     _orig_add_serialized = _pb_dpool.DescriptorPool.AddSerializedFile
     def _patched_add_serialized(self, serialized_pb):
         res = _orig_add_serialized(self, serialized_pb)
